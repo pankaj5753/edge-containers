@@ -78,7 +78,15 @@ pipeline {
             steps {
                 sh 'node --version'
                 sh 'npm --version'
-                sh 'npm ci'
+                // Jenkins' Docker agent runs this container as the host
+                // jenkins uid, which has no /etc/passwd entry inside the
+                // image - $HOME resolves to / and npm's default cache
+                // path becomes /.npm, which a Jenkins-wide agent mount
+                // maps to a root-owned host directory this uid can't
+                // write to (EACCES). Using a cache path inside the
+                // workspace sidesteps it - that directory is already
+                // guaranteed writable by whatever uid Jenkins runs as.
+                sh 'npm ci --cache .npm-cache'
             }
         }
 
