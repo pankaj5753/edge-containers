@@ -1,14 +1,6 @@
 pipeline {
     agent any
 
-    tools {
-        // EDG-16 AC1 specifies Node 20, but Angular CLI 22 (pinned in
-        // package.json) requires Node >=22.22.3/>=24.15.0/>=26.0.0 and
-        // won't run on Node 20 at all - see Dockerfile for the same note.
-        // Configure a Node.js 22 installation in Jenkins under this name.
-        nodejs 'NodeJS-22'
-    }
-
     environment {
         CI           = 'true'
         NODE_OPTIONS = '--max-old-space-size=4096'
@@ -63,7 +55,26 @@ pipeline {
             }
         }
 
+        // Install and Test run inside a Node 22 container rather than via
+        // the Jenkins NodeJS tool. The tool approach downloads the
+        // official glibc-linked Node binary and runs it directly on the
+        // Jenkins host OS - which fails here with "GLIBC_2.27/2.28 not
+        // found" because the host's glibc predates what Node 18+
+        // requires. A container sidesteps this entirely since it brings
+        // its own userspace libraries, independent of the host's. Same
+        // image the Dockerfile's build stage already uses, so it's a
+        // known-working base. Both stages need the identical `agent`
+        // block (image + reuseNode) - Jenkins allocates a fresh
+        // container per stage, so a stage without one falls back to
+        // whatever Node the host happens to have (which is how the Test
+        // stage previously ended up on the host's Node 16).
         stage('Install') {
+            agent {
+                docker {
+                    image 'node:22-alpine'
+                    reuseNode true
+                }
+            }
             steps {
                 sh 'node --version'
                 sh 'npm --version'
@@ -72,6 +83,12 @@ pipeline {
         }
 
         stage('Test') {
+            agent {
+                docker {
+                    image 'node:22-alpine'
+                    reuseNode true
+                }
+            }
             steps {
                 sh 'npm test -- --watch=false --reporters=junit --output-file=test-results/junit.xml'
             }
