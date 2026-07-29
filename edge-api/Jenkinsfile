@@ -1,0 +1,134 @@
+pipeline {
+    agent any
+
+    tools {
+        maven 'mvn'
+        jdk 'java21'
+    }
+
+    environment {
+        APP_NAME      = "snn-edge-api"
+        AWS_REGION   = "us-east-2"
+        ECR_REGISTRY = "427479402536.dkr.ecr.us-east-2.amazonaws.com"
+        ECR_REPO     = "sandbox/bridge/snn-edge"
+
+        IMAGE_TAG    = "snn-edge-api-${BUILD_NUMBER}"
+        LOCAL_IMAGE  = "snn-edge-api:${IMAGE_TAG}"
+        ECR_IMAGE    = "${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+    }
+
+    stages {
+
+        stage('Prepare') {
+            steps {
+                sh '''
+                    echo "Application : ${APP_NAME}"
+                    echo "AWS Region  : ${AWS_REGION}"
+                    echo "ECR Repo    : ${ECR_REGISTRY}/${ECR_REPO}"
+                    echo "Image Tag   : ${IMAGE_TAG}"
+                    echo "ECR Image   : ${ECR_IMAGE}"
+                '''
+            }
+        }
+
+        stage('Maven Build') {
+            steps {
+                withMaven(maven: 'Maven 3.9.6') {
+                    sh '''
+                        set -e
+                        mvn clean package -DskipTests
+                    '''
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Building Docker image: ${LOCAL_IMAGE}"
+                    docker build -t ${LOCAL_IMAGE} .
+
+                    echo "Docker image built successfully"
+                    docker images ${LOCAL_IMAGE}
+                '''
+            }
+        }
+
+        stage('AWS ECR Login') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Logging into ECR: ${ECR_REGISTRY}"
+                    aws ecr get-login-password --region ${AWS_REGION} | \
+                    docker login --username AWS --password-stdin ${ECR_REGISTRY}
+                '''
+            }
+        }
+
+        stage('Tag Image') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Tagging Docker image"
+                    echo "Source: ${LOCAL_IMAGE}"
+                    echo "Target: ${ECR_IMAGE}"
+
+                    docker tag ${LOCAL_IMAGE} ${ECR_IMAGE}
+                    docker images ${ECR_IMAGE}
+                '''
+            }
+        }
+
+        stage('Push Image to ECR') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Pushing Docker image to ECR"
+                    docker push ${ECR_IMAGE}
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Edge API Docker image pushed successfully!"
+            echo "Image: ${ECR_IMAGE}"
+        }
+
+        failure {
+            echo "Edge API Docker image build/push failed!"
+        }
+
+        cleanup {
+            sh '''
+                echo "Cleaning up local Docker images"
+
+                docker rmi ${LOCAL_IMAGE} || true
+                docker rmi ${ECR_IMAGE} || true
+            '''
+        }
+
+        always {
+            emailext attachLog: true,
+                     body: """Build ${currentBuild.currentResult}
+
+Project:      ${env.JOB_NAME}
+Application:  ${env.APP_NAME}
+Environment:  QA
+Image Tag:    ${env.IMAGE_TAG}
+ECR Image:    ${env.ECR_IMAGE}
+Build Number: ${env.BUILD_NUMBER}
+Build URL:    ${env.BUILD_URL}
+
+Check Jenkins console output for details.""",
+                     subject: "${env.JOB_NAME} [QA] - Build #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
+                     to: 'kumar.pankaj@smith-nephew.com, naresh.golla@smith-nephew.com, shankha.bhattacharya@smith-nephew.com, veera.yelamanchi@smith-nephew.com'
+        }
+    }
+}

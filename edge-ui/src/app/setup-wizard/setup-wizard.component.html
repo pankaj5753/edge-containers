@@ -1,0 +1,171 @@
+<section class="setup-wizard edge-background">
+  <div class="setup-wizard__dialog">
+    <header class="setup-wizard__header">
+      <h1 class="setup-wizard__title">Setup wizard</h1>
+    </header>
+
+    <nav class="setup-wizard__stepper" aria-label="Setup progress">
+      @for (step of steps; track step.id; let last = $last) {
+        <div
+          class="setup-wizard__step"
+          [class.setup-wizard__step--active]="isStepActive(step.id)"
+          [class.setup-wizard__step--complete]="isStepComplete(step.id)"
+        >
+          <span class="setup-wizard__step-marker">{{ step.id }}</span>
+          <span class="setup-wizard__step-label">{{ step.label }}</span>
+        </div>
+        @if (!last) {
+          <span class="setup-wizard__step-connector" [class.setup-wizard__step-connector--complete]="isStepComplete(step.id)"></span>
+        }
+      }
+    </nav>
+
+    <div class="setup-wizard__body">
+      @switch (currentStep()) {
+        @case ('welcome') {
+          <div class="setup-wizard__welcome">
+            <h2 class="setup-wizard__heading">Let's finish setting up your EDGE agent.</h2>
+            <p class="setup-wizard__description">
+              Hardware and OS prerequisites have already been verified
+            </p>
+          </div>
+        }
+
+        @case ('environment') {
+          <div class="setup-wizard__environment">
+            <h2 class="setup-wizard__heading">Environment health</h2>
+            <p class="setup-wizard__description">
+              Edge agent is running. Confirming volumes, ports, and outbound connectivity before we
+              provision.
+            </p>
+
+            <div class="setup-wizard__banner">
+              Hardware and OS prerequisites were verified by
+              <code>preflight.sh</code> before install. This step checks runtime state only.
+            </div>
+
+            <ul class="setup-wizard__check-list">
+              @for (check of environmentChecks; track check.label) {
+                <li class="setup-wizard__check-item">
+                  <span class="setup-wizard__check-label">{{ check.label }}</span>
+                  <span class="setup-wizard__check-status">{{ check.status }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        @case ('credentials') {
+          <div class="setup-wizard__credentials">
+            <h2 class="setup-wizard__heading">Enter activation credentials</h2>
+            <p class="setup-wizard__description">
+              Provided by your S+N representative via secure channel. Codes expire 72 hours after
+              generation.
+            </p>
+
+            <label class="setup-wizard__field">
+              <span class="setup-wizard__field-label">Facility ID</span>
+              <input
+                class="setup-wizard__field-input"
+                [ngModel]="facilityId()"
+                (ngModelChange)="facilityId.set($event)"
+              />
+              <span class="setup-wizard__field-help">Format: FAC-XXXXXX · 6 alphanumeric characters</span>
+            </label>
+
+            <label class="setup-wizard__field">
+              <span class="setup-wizard__field-label">Activation code</span>
+              <input
+                class="setup-wizard__field-input"
+                [ngModel]="activationCode()"
+                (ngModelChange)="activationCode.set($event)"
+                placeholder="XXXX-XXXX-XXXX"
+              />
+              <span class="setup-wizard__field-help">12 characters · single-use · expires in 72 h</span>
+            </label>
+          </div>
+        }
+
+        @case ('provisioning') {
+          <div class="setup-wizard__provisioning">
+            <h2 class="setup-wizard__heading">Calling S+N Cloud</h2>
+            <p class="setup-wizard__description">POST /v1/provision · awaiting response</p>
+            <div class="setup-wizard__spinner" aria-hidden="true"></div>
+
+            <div class="setup-wizard__log">
+              @for (line of provisionLogs; track line.text) {
+                <div [class]="'setup-wizard__log-line setup-wizard__log-line--' + line.state">
+                  {{ line.text }}
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @case ('complete') {
+          <div class="setup-wizard__complete">
+            <div class="setup-wizard__success-icon" aria-hidden="true">✓</div>
+            <h2 class="setup-wizard__heading">Edge agent is provisioned</h2>
+            <p class="setup-wizard__description">
+              Credentials stored locally. The agent will sync with S+N Cloud automatically.
+            </p>
+
+            <dl class="setup-wizard__summary">
+              <div class="setup-wizard__summary-row">
+                <dt>Facility ID</dt>
+                <dd>{{ facilityId() }}</dd>
+              </div>
+              <div class="setup-wizard__summary-row">
+                <dt>Cognito client_id</dt>
+                <dd>5pg…q7n</dd>
+              </div>
+              <div class="setup-wizard__summary-row">
+                <dt>Client secret</dt>
+                <dd>•••••••• (vault)</dd>
+              </div>
+              <div class="setup-wizard__summary-row">
+                <dt>Token TTL</dt>
+                <dd>15 min · auto-refresh</dd>
+              </div>
+              <div class="setup-wizard__summary-row">
+                <dt>Status</dt>
+                <dd><span class="setup-wizard__status-tag">Active</span></dd>
+              </div>
+            </dl>
+          </div>
+        }
+      }
+    </div>
+
+    <footer class="setup-wizard__footer">
+      @switch (currentStep()) {
+        @case ('welcome') {
+          <button type="button" class="setup-wizard__button setup-wizard__button--primary" (click)="startSetup()">
+            Start setup
+          </button>
+        }
+        @case ('environment') {
+          <button type="button" class="setup-wizard__button setup-wizard__button--ghost">
+            Re-run checks
+          </button>
+          <button type="button" class="setup-wizard__button setup-wizard__button--primary" (click)="goToCredentials()">
+            Continue
+          </button>
+        }
+        @case ('credentials') {
+          <button type="button" class="setup-wizard__button setup-wizard__button--ghost" (click)="goBackToEnvironment()">
+            Back
+          </button>
+          <button type="button" class="setup-wizard__button setup-wizard__button--primary" (click)="startProvisioning()">
+            Provision Edge agent
+          </button>
+        }
+        @case ('complete') {
+          <a routerLink="/dashboard" class="setup-wizard__button setup-wizard__button--primary">
+            Open Edge dashboard
+          </a>
+        }
+      }
+    </footer>
+  </div>
+</section>

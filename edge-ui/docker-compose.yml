@@ -1,0 +1,39 @@
+# Local single-service dev convenience only - mirrors the pattern used in
+# the edge-api and edge-db repos. This is NOT the hospital deployment
+# topology; that lives in edge-installer/docker-compose.yml, which wires
+# all three services together on one network. Running edge-ui alone means
+# /api and /v1 proxy_pass targets (edge-api:8080) won't resolve unless
+# edge-api is reachable under that hostname on the same Docker network.
+services:
+  edge-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: snn-edge-ui:${IMAGE_TAG:-latest}
+    container_name: edge-ui
+
+    restart: unless-stopped
+
+    ports:
+      - "443:443"
+
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+      - edge-logs:/var/log/edge-snn
+
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x nginx || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+    networks:
+      - hospital-net
+
+volumes:
+  edge-logs:
+
+networks:
+  hospital-net:
+    driver: bridge

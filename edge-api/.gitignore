@@ -1,0 +1,52 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+logs/
+
+### Docker ###
+certs/
+
+# Environment files with real secrets - never commit
+# (previously .env.dev/.env.qa were explicitly un-ignored here and
+# committed with real values - see containerization review Finding 1)
+.env
+.env.dev
+.env.qa
+
+# Templates are safe to commit - no real values
+!.env.dev.template
+!.env.qa.template
+
+# Keystore — never commit
+certs/
+src/main/resources/keystore.p12

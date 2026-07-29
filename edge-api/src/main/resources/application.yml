@@ -1,0 +1,233 @@
+spring:
+  application:
+    name: edge-app
+    version: 0.0.1-SNAPSHOT
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # 25 connections to support parallel upload/complete requests (independent upload_ids).
+      maximum-pool-size: 25
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${EDGE_JWT_JWKS_URI}
+          issuer-uri: ${EDGE_JWT_ISSUER_URI}
+
+okta:
+  domain: ${OKTA_DOMAIN}
+  authorization-server-id: ${OKTA_AUTHORIZATION_SERVER_ID:default}
+  client-id: ${OKTA_CLIENT_ID}
+  client-secret: ${OKTA_CLIENT_SECRET}
+  redirect-uri: ${OKTA_REDIRECT_URI}
+  scopes: ${OKTA_SCOPES:openid profile email offline_access}
+
+edge:
+  session:
+    ttl-minutes: ${EDGE_SESSION_TTL_MINUTES:5}
+    max-entries: 10000
+    mfa-max-attempts: ${OKTA_MFA_MAX_ATTEMPTS:5}
+  event-type-cache:
+    ttl-minutes: ${EVENT_TYPE_CACHE_TTL_MINUTES:15}
+  clp:
+    auth-exchange-base-url: ${BRIDGE_UNAUTH_BASE_URL:}
+    auth-exchange-timeout-seconds: ${CLP_AUTH_EXCHANGE_TIMEOUT_SECONDS:30}
+    client-identifier: ${CLP_CLIENT_IDENTIFIER:}
+  cloud:
+    base-url: ${EDGE_CLOUD_BASE_URL:}
+    s3-region: ${EDGE_CLOUD_S3_REGION:}
+  facility-id: ${EDGE_FACILITY_ID:}
+  health:
+    connection-validation-timeout-seconds: ${DB_CONNECTION_VALIDATION_TIMEOUT_SECONDS:5}
+  http-client:
+    connect-timeout-seconds: ${HTTP_CLIENT_CONNECT_TIMEOUT_SECONDS:30}
+  app:
+    base-path: ${EDGE_BASE_PATH}
+    uploads-path: ${EDGE_UPLOADS_PATH}
+  fileuploadproperties:
+    single-threshold-bytes: ${FILE_UPLOAD_SINGLE_THRESHOLD_BYTES}
+    default-chunk-size-bytes: ${FILE_UPLOAD_DEFAULT_CHUNK_SIZE_BYTES}
+    disk-safety-buffer-bytes: ${FILE_UPLOAD_DISK_SAFETY_BUFFER_BYTES}
+    # Per-type allowlists from env (.env.<profile>): FILE_UPLOAD_IMAGE_EXTENSIONS, FILE_UPLOAD_VIDEO_EXTENSIONS, …
+    image-extensions: ${FILE_UPLOAD_IMAGE_EXTENSIONS}
+    video-extensions: ${FILE_UPLOAD_VIDEO_EXTENSIONS}
+    log-extensions:   ${FILE_UPLOAD_LOG_EXTENSIONS}
+    dicom-extensions: ${FILE_UPLOAD_DICOM_EXTENSIONS}
+    audio-extensions: ${FILE_UPLOAD_AUDIO_EXTENSIONS}
+    document-extensions: ${FILE_UPLOAD_DOCUMENT_EXTENSIONS}
+    other-extensions: ${FILE_UPLOAD_OTHER_EXTENSIONS}
+    path-images: ${LOCAL_FILE_UPLOAD_PATH_IMAGES}
+    path-videos: ${LOCAL_FILE_UPLOAD_PATH_VIDEOS}
+    path-audio: ${LOCAL_FILE_UPLOAD_PATH_AUDIO}
+    path-pdfs: ${LOCAL_FILE_UPLOAD_PATH_PDFS}
+    path-text-annotations: ${LOCAL_FILE_UPLOAD_PATH_TEXT_ANNOTATIONS}
+    path-documents: ${LOCAL_FILE_UPLOAD_PATH_DOCUMENTS}
+    path-dicom: ${LOCAL_FILE_UPLOAD_PATH_DICOM}
+    path-service-log: ${LOCAL_FILE_UPLOAD_PATH_SERVICE_LOG}
+    path-audit-log: ${LOCAL_FILE_UPLOAD_PATH_AUDIT_LOG}
+    all-paths: ${LOCAL_FILE_UPLOAD_ALL_PATHS}
+    allowed-file-types: ${FILE_UPLOAD_ALLOWED_FILE_TYPES}
+    file-type-image: ${FILE_UPLOAD_FILE_TYPE_IMAGE}
+    file-type-video: ${FILE_UPLOAD_FILE_TYPE_VIDEO}
+    file-type-log: ${FILE_UPLOAD_FILE_TYPE_LOG}
+    file-type-dicom: ${FILE_UPLOAD_FILE_TYPE_DICOM}
+    file-type-audio: ${FILE_UPLOAD_FILE_TYPE_AUDIO}
+    file-type-document: ${FILE_UPLOAD_FILE_TYPE_DOCUMENT}
+    file-type-other: ${FILE_UPLOAD_FILE_TYPE_OTHER}
+    document-path-pdfs-extensions: ${FILE_UPLOAD_DOCUMENT_PATH_PDFS_EXTENSIONS}
+    document-path-html-extensions: ${FILE_UPLOAD_DOCUMENT_PATH_HTML_EXTENSIONS}
+    document-path-documents-extensions: ${FILE_UPLOAD_DOCUMENT_PATH_DOCUMENTS_EXTENSIONS}
+    allowed-initiated-by: ${FILE_UPLOAD_ALLOWED_INITIATED_BY}
+    initiated-by-tablet: ${FILE_UPLOAD_INITIATED_BY_TABLET}
+    initiated-by-ccu: ${FILE_UPLOAD_INITIATED_BY_CCU}
+    base-path-procedures: ${LOCAL_FILE_UPLOAD_BASE_PATH_PROCEDURES}
+    base-path-logs-service: ${LOCAL_FILE_UPLOAD_BASE_PATH_LOGS_SERVICE}
+    base-path-logs-audit: ${LOCAL_FILE_UPLOAD_BASE_PATH_LOGS_AUDIT}
+    s3-bucket-cloud-media: ${S3_BUCKET_FOR_CLOUD_MEDIA_UPLOADS:}
+    s3-bucket-cloud-logs: ${S3_BUCKET_FOR_CLOUD_LOG_UPLOADS:}
+    purge:
+      enabled: ${FILE_UPLOAD_PURGE_ENABLED:true}
+      cron: ${FILE_UPLOAD_PURGE_CRON:0 0 2 * * *}
+      cron-zone: ${FILE_UPLOAD_PURGE_CRON_ZONE:UTC}
+      retention-days: ${FILE_UPLOAD_PURGE_RETENTION_DAYS:7}
+      batch-size: ${FILE_UPLOAD_PURGE_BATCH_SIZE:100}
+      dry-run: ${FILE_UPLOAD_PURGE_DRY_RUN:false}
+    transfer:
+      enabled: ${FILE_UPLOAD_CLOUD_TRANSFER_ENABLED:false}
+      interval-seconds: ${FILE_UPLOAD_SINGLE_CLOUD_TRANSFER_INTERVAL_SECONDS:300}
+      multipart-interval-seconds: ${FILE_UPLOAD_MULTIPART_CLOUD_TRANSFER_INTERVAL_SECONDS:900}
+      max-concurrent: ${FILE_UPLOAD_CLOUD_TRANSFER_MAX_CONCURRENT:3}
+      max-retries: ${FILE_UPLOAD_CLOUD_TRANSFER_MAX_RETRIES:3}
+      deferred-retry-attempts: ${FILE_UPLOAD_CLOUD_TRANSFER_DEFERRED_RETRY_ATTEMPTS:8}
+      deferred-retry-interval-hours: ${FILE_UPLOAD_CLOUD_TRANSFER_DEFERRED_RETRY_INTERVAL_HOURS:6}
+      facility-m2m-token: ${FACILITY_M2M_TOKEN:}
+      timeout-seconds: ${FILE_UPLOAD_CLOUD_TRANSFER_TIMEOUT_SECONDS:120}
+      stale-claim-minutes: ${FILE_UPLOAD_CLOUD_TRANSFER_STALE_CLAIM_MINUTES:15}
+
+smart-link:
+  base-url: ${SMART_LINK_BASE_URL:http://localhost:8080}
+  request-timeout: 60s
+  default-calling-ae-title: EDGE_SVC
+  default-called-ae-title: SMARTLINK_DCM
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
+    include-binding-errors: always
+
+springdoc:
+  api-docs:
+    enabled: ${EDGE_SWAGGER_ENABLED:false}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${EDGE_SWAGGER_ENABLED:false}
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  show-actuator: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.snnsportmed.edgeapp: ${LOG_LEVEL_EDGE_APP:DEBUG}
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+
+# Proxy API Configurations
+proxy:
+  facility-bearer-token: ${FACILITY_M2M_TOKEN}
+  services:
+    bridge:
+      base-url: ${BRIDGE_BASE_URL}
+      timeout-seconds: ${PROXY_BRIDGE_TIMEOUT_SECONDS}
+      routes:
+        - path: /clp/getsubscription
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /clp/allactivesurgeons
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /clp/profile
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /clp/subscription/validation
+          methods: [PUT]
+          auth-strategy: passthrough
+
+    mic:
+      base-url: ${MIC_BASE_URL}
+      timeout-seconds: ${PROXY_MIC_TIMEOUT_SECONDS}
+      routes:
+        - path: /setupblob
+          methods: [GET, POST, PUT]
+          auth-strategy: passthrough
+        - path: /devicetype
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /devicesubtype/**
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /dur
+          methods: [GET, POST]
+          auth-strategy: passthrough
+        - path: /device/upgrade/**
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /device/upgrades
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /get-config-param
+          methods: [POST]
+          auth-strategy: passthrough
+        - path: /surgeon/updatestatus
+          methods: [PUT]
+          auth-strategy: passthrough
+        - path: /actuator/**
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /patient/procedure/**
+          methods: [GET]
+          auth-strategy: passthrough
+        - path: /patient/procedure
+          methods: [POST, PUT]
+          auth-strategy: passthrough
+        - path: /patient/proceduresearch
+          methods: [POST]
+          auth-strategy: passthrough
+        - path: /patient/patientinfo
+          methods: [PUT]
+          auth-strategy: passthrough
+
+  downloads:
+    timeout-seconds: ${PROXY_DOWNLOADS_TIMEOUT_SECONDS}
+    allowed-domains: ${PROXY_DOWNLOADS_ALLOWED_DOMAINS}
+    allowed-extensions: ${PROXY_DOWNLOADS_ALLOWED_EXTENSIONS}

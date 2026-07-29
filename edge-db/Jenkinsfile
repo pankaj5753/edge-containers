@@ -1,0 +1,129 @@
+pipeline {
+
+    agent any
+
+    environment {
+
+        APP_NAME      = "snn-edge-db"
+
+        AWS_REGION    = "us-east-2"
+
+        ECR_REGISTRY  = "427479402536.dkr.ecr.us-east-2.amazonaws.com"
+
+        ECR_REPO      = "sandbox/bridge/snn-edge-db"
+
+        IMAGE_TAG     = "1.0.${BUILD_NUMBER}"
+
+        LOCAL_IMAGE   = "${APP_NAME}:${IMAGE_TAG}"
+
+        ECR_IMAGE     = "${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+
+        ECR_LATEST    = "${ECR_REGISTRY}/${ECR_REPO}:latest"
+    }
+
+    stages {
+
+        stage('Prepare') {
+            steps {
+                sh '''
+                  echo "APP=${APP_NAME}"
+                  echo "TAG=${IMAGE_TAG}"
+                  echo "IMAGE=${ECR_IMAGE}"
+                '''
+            }
+        }
+
+        stage('Validate Repository') {
+            steps {
+
+                sh '''
+                    set -e
+
+                    test -f Dockerfile
+
+                    test -f docker-compose.yml
+
+                    test -f mysql/init.sql
+
+                    echo "Repository validation successful"
+                '''
+            }
+        }
+
+        stage('Docker Build') {
+
+            steps {
+
+                sh '''
+                    docker build \
+                      -t ${LOCAL_IMAGE} \
+                      .
+                '''
+            }
+        }
+
+        stage('AWS ECR Login') {
+
+            steps {
+
+                sh '''
+                    aws ecr get-login-password \
+                    --region ${AWS_REGION} |
+
+                    docker login \
+                    --username AWS \
+                    --password-stdin \
+                    ${ECR_REGISTRY}
+                '''
+            }
+        }
+
+        stage('Tag Images') {
+
+            steps {
+
+                sh '''
+
+                    docker tag \
+                        ${LOCAL_IMAGE} \
+                        ${ECR_IMAGE}
+
+                    docker tag \
+                        ${LOCAL_IMAGE} \
+                        ${ECR_LATEST}
+                '''
+            }
+        }
+
+        stage('Push Images') {
+
+            steps {
+
+                sh '''
+                    docker push ${ECR_IMAGE}
+
+                    docker push ${ECR_LATEST}
+                '''
+            }
+        }
+    }
+
+    post {
+
+        success {
+
+            echo "Edge DB image published"
+
+            echo "${ECR_IMAGE}"
+        }
+
+        cleanup {
+
+            sh '''
+                docker rmi ${LOCAL_IMAGE} || true
+                docker rmi ${ECR_IMAGE} || true
+                docker rmi ${ECR_LATEST} || true
+            '''
+        }
+    }
+}

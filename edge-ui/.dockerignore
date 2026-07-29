@@ -1,0 +1,12 @@
+node_modules
+dist
+.angular
+.git
+.gitignore
+coverage
+test-results
+*.md
+.editorconfig
+.prettierrc
+Jenkinsfile
+docker-compose.yml

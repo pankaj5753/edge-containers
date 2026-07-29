@@ -1,0 +1,39 @@
+version: "3.8"
+
+services:
+  edge-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: snn/edge-api:${IMAGE_TAG:-latest}
+    container_name: edge-api
+
+    restart: unless-stopped
+
+    env_file:
+      - .env.${ENV:-dev}
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      - edge-logs:/var/log/edge-api
+      - /opt/edge-app:/opt/edge-app
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+    networks:
+      - hospital-net
+
+volumes:
+  edge-logs:
+
+networks:
+  hospital-net:
+    driver: bridge
