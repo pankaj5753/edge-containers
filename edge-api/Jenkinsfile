@@ -7,25 +7,32 @@ pipeline {
     }
 
     environment {
-        APP_NAME      = "snn-edge-api"
+        APP_NAME     = "snn-edge-api"
         AWS_REGION   = "us-east-2"
         ECR_REGISTRY = "427479402536.dkr.ecr.us-east-2.amazonaws.com"
-        ECR_REPO     = "sandbox/bridge/snn-edge"
-
-        IMAGE_TAG    = "snn-edge-api-${BUILD_NUMBER}"
-        LOCAL_IMAGE  = "snn-edge-api:${IMAGE_TAG}"
-        ECR_IMAGE    = "${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+        ECR_REPO     = "sandbox/bridge/snn-edge-api"
     }
 
     stages {
 
+        // Tags pushed: IMAGE_TAG (release version), BUILD_TAG (per-build,
+        // immutable), latest. See docs/DECISIONS.md ADR-015.
         stage('Prepare') {
             steps {
+                script {
+                    env.IMAGE_TAG       = readFile('VERSION').trim()
+                    env.BUILD_TAG       = "${env.IMAGE_TAG}-${env.BUILD_NUMBER}"
+                    env.LOCAL_IMAGE     = "${APP_NAME}:${env.IMAGE_TAG}"
+                    env.ECR_IMAGE       = "${ECR_REGISTRY}/${ECR_REPO}:${env.IMAGE_TAG}"
+                    env.ECR_BUILD_IMAGE = "${ECR_REGISTRY}/${ECR_REPO}:${env.BUILD_TAG}"
+                    env.ECR_LATEST      = "${ECR_REGISTRY}/${ECR_REPO}:latest"
+                }
                 sh '''
                     echo "Application : ${APP_NAME}"
                     echo "AWS Region  : ${AWS_REGION}"
                     echo "ECR Repo    : ${ECR_REGISTRY}/${ECR_REPO}"
-                    echo "Image Tag   : ${IMAGE_TAG}"
+                    echo "Version Tag : ${IMAGE_TAG}"
+                    echo "Build Tag   : ${BUILD_TAG}"
                     echo "ECR Image   : ${ECR_IMAGE}"
                 '''
             }
@@ -78,6 +85,8 @@ pipeline {
                     echo "Target: ${ECR_IMAGE}"
 
                     docker tag ${LOCAL_IMAGE} ${ECR_IMAGE}
+                    docker tag ${LOCAL_IMAGE} ${ECR_BUILD_IMAGE}
+                    docker tag ${LOCAL_IMAGE} ${ECR_LATEST}
                     docker images ${ECR_IMAGE}
                 '''
             }
@@ -90,6 +99,8 @@ pipeline {
 
                     echo "Pushing Docker image to ECR"
                     docker push ${ECR_IMAGE}
+                    docker push ${ECR_BUILD_IMAGE}
+                    docker push ${ECR_LATEST}
                 '''
             }
         }
@@ -111,6 +122,8 @@ pipeline {
 
                 docker rmi ${LOCAL_IMAGE} || true
                 docker rmi ${ECR_IMAGE} || true
+                docker rmi ${ECR_BUILD_IMAGE} || true
+                docker rmi ${ECR_LATEST} || true
             '''
         }
 

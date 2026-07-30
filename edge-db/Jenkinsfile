@@ -12,22 +12,26 @@ pipeline {
 
         ECR_REPO      = "sandbox/bridge/snn-edge-db"
 
-        IMAGE_TAG     = "1.0.${BUILD_NUMBER}"
-
-        LOCAL_IMAGE   = "${APP_NAME}:${IMAGE_TAG}"
-
-        ECR_IMAGE     = "${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
-
-        ECR_LATEST    = "${ECR_REGISTRY}/${ECR_REPO}:latest"
     }
 
     stages {
 
+        // Tags pushed: IMAGE_TAG (release version), BUILD_TAG (per-build,
+        // immutable), latest. See docs/DECISIONS.md ADR-015.
         stage('Prepare') {
             steps {
+                script {
+                    env.IMAGE_TAG       = readFile('VERSION').trim()
+                    env.BUILD_TAG       = "${env.IMAGE_TAG}-${env.BUILD_NUMBER}"
+                    env.LOCAL_IMAGE     = "${APP_NAME}:${env.IMAGE_TAG}"
+                    env.ECR_IMAGE       = "${ECR_REGISTRY}/${ECR_REPO}:${env.IMAGE_TAG}"
+                    env.ECR_BUILD_IMAGE = "${ECR_REGISTRY}/${ECR_REPO}:${env.BUILD_TAG}"
+                    env.ECR_LATEST      = "${ECR_REGISTRY}/${ECR_REPO}:latest"
+                }
                 sh '''
                   echo "APP=${APP_NAME}"
-                  echo "TAG=${IMAGE_TAG}"
+                  echo "VERSION_TAG=${IMAGE_TAG}"
+                  echo "BUILD_TAG=${BUILD_TAG}"
                   echo "IMAGE=${ECR_IMAGE}"
                 '''
             }
@@ -44,6 +48,8 @@ pipeline {
                     test -f docker-compose.yml
 
                     test -f mysql/init.sql
+
+                    test -f VERSION
 
                     echo "Repository validation successful"
                 '''
@@ -90,6 +96,10 @@ pipeline {
 
                     docker tag \
                         ${LOCAL_IMAGE} \
+                        ${ECR_BUILD_IMAGE}
+
+                    docker tag \
+                        ${LOCAL_IMAGE} \
                         ${ECR_LATEST}
                 '''
             }
@@ -101,6 +111,8 @@ pipeline {
 
                 sh '''
                     docker push ${ECR_IMAGE}
+
+                    docker push ${ECR_BUILD_IMAGE}
 
                     docker push ${ECR_LATEST}
                 '''
@@ -122,6 +134,7 @@ pipeline {
             sh '''
                 docker rmi ${LOCAL_IMAGE} || true
                 docker rmi ${ECR_IMAGE} || true
+                docker rmi ${ECR_BUILD_IMAGE} || true
                 docker rmi ${ECR_LATEST} || true
             '''
         }
